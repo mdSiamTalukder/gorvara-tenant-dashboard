@@ -49,7 +49,7 @@
   display: grid;
   grid-template-columns: 225px minmax(0, 1fr);
   flex: 1;
-  min-height: calc(100vh - 68px);
+  min-height: 0;
 }
 
 .admin-main {
