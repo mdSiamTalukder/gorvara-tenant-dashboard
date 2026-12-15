@@ -1,11 +1,9 @@
 import { useNavigate } from "react-router-dom";
 import { useI18n } from "../i18n-context.js";
-import { useLocalStorage } from "../lib/useLocalStorage.js";
-import { KEYS } from "../lib/storageKeys.js";
+import { useAuth } from "../lib/auth.jsx";
+import { useApi } from "../lib/useApi.js";
 import { taka, formatDate } from "../lib/format.js";
-import { INVOICES, TENANT } from "../data/sampleData.js";
-import { Card, StatCard } from "../components/ui.jsx";
-
+import { Card, StatCard, Badge, LoadingState, ErrorState, EmptyState } from "../components/ui.jsx";
 const QUICK_ACTIONS = [
   { label: "ApplyForRent", to: "/apply-for-rent" },
   { label: "MyApplication", to: "/my-application" },
@@ -16,51 +14,95 @@ const QUICK_ACTIONS = [
   { label: "Notifications", to: "/notifications" },
 ];
 
-const RECENT = [{ action: "sample account initialized", date: "2026-10-16" }];
-
 export default function Dashboard() {
   const { t } = useI18n();
+  const { user } = useAuth();
   const navigate = useNavigate();
-  const [invoices] = useLocalStorage(KEYS.invoices, INVOICES);
+  const { data, loading, error, reload } = useApi("/api/tenant/dashboard");
 
-  const october = invoices.find((i) => i.id === "INV-2026-10") ?? invoices[0];
-  const due = october?.due ?? 0;
+  const summary = data?.summary;
+  const pendingRequests = data?.pendingRequests ?? [];
+  const openInvoices = data?.openInvoices ?? [];
 
   return (
     <div>
-      <h1 className="page-title">{t("Welcome, Fatema Akter")}</h1>
+      <h1 className="page-title">
+        {t("Welcome")}, {user?.name || user?.email || ""}
+      </h1>
       <div className="muted" style={{ marginBottom: 15 }}>
-        {t("All data is for demonstration. Live payments are disabled.")}
+        {t("Here is a summary of your tenancy with Gorvara.")}
       </div>
 
-      <div className="grid-kpis">
-        <StatCard label={t("October invoice")} value={taka(october?.total ?? 20000)} />
-        <StatCard label={t("Paid")} value={taka(october?.paid ?? 12000)} />
-        <StatCard label={t("Due")} value={taka(due)} />
-        <StatCard label={t("Documents")} value={TENANT.documents} />
-      </div>
+      {loading ? <LoadingState /> : null}
+      {error ? <ErrorState error={error} onRetry={reload} /> : null}
 
-      <div className="two">
-        <Card>
-          <h2>{t("Quick actions")}</h2>
-          <div className="listlinks">
-            {QUICK_ACTIONS.map(({ label, to }) => (
-              <button type="button" key={label} onClick={() => navigate(to)}>
-                <span className="qa-label">{t(label)}</span>
-                <span className="qa-arrow" aria-hidden="true">→</span>
-              </button>
-            ))}
+      {!loading && !error && data ? (
+        <>
+          <div className="grid-kpis">
+            <StatCard
+              label={t("Total paid")}
+              value={taka(summary?.totalPaid ?? 0)}
+            />
+            <StatCard
+              label={t("Outstanding")}
+              value={taka(summary?.outstandingAmount ?? 0)}
+            />
+            <StatCard
+              label={t("Open invoices")}
+              value={summary?.openInvoiceCount ?? 0}
+            />
+            <StatCard
+              label={t("Documents")}
+              value={summary?.documentCount ?? 0}
+            />
           </div>
-        </Card>
-        <Card>
-          <h2>{t("Recent activity")}</h2>
-          {RECENT.map((a) => (
-            <p className="small" key={a.date + a.action} style={{ padding: "6px 0" }}>
-              • {t(a.action)} <span className="muted">{formatDate(a.date)}</span>
-            </p>
-          ))}
-        </Card>
-      </div>
+
+          <div className="two">
+            <Card>
+              <h2>{t("Quick actions")}</h2>
+              <div className="listlinks">
+                {QUICK_ACTIONS.map(({ label, to }) => (
+                  <button type="button" key={label} onClick={() => navigate(to)}>
+                    <span className="qa-label">{t(label)}</span>
+                    <span className="qa-arrow" aria-hidden="true">→</span>
+                  </button>
+                ))}
+              </div>
+            </Card>
+            <Card>
+              <h2>{t("Recent activity")}</h2>
+              {pendingRequests.length === 0 && openInvoices.length === 0 ? (
+                <EmptyState title="No records" />
+              ) : (
+                <>
+                  {openInvoices.slice(0, 4).map((inv) => (
+                    <p
+                      className="small"
+                      key={`inv-${inv.id}`}
+                      style={{ padding: "6px 0" }}
+                    >
+                      • {t("Invoice")} {inv.invoiceNumber || inv.title} —{" "}
+                      <span className="muted">{taka(inv.outstandingAmount)}</span>{" "}
+                      <Badge status={inv.status} />
+                    </p>
+                  ))}
+                  {pendingRequests.slice(0, 4).map((req) => (
+                    <p
+                      className="small"
+                      key={`req-${req.id}`}
+                      style={{ padding: "6px 0" }}
+                    >
+                      • {req.subject}{" "}
+                      <span className="muted">{formatDate(req.createdAt)}</span>{" "}
+                      <Badge status={req.status} />
+                    </p>
+                  ))}
+                </>
+              )}
+            </Card>
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }

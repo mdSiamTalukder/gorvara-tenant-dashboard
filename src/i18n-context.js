@@ -246,6 +246,71 @@ const bn = {
   "results": "ফলাফল",
   "Reset demo data": "ডেমো ডেটা রিসেট",
   "Demo data reset": "ডেমো ডেটা রিসেট হয়েছে",
+
+  // Auth / header
+  Logout: "লগআউট",
+  "Sign in": "সাইন ইন",
+  Password: "পাসওয়ার্ড",
+  "Tenant sign in": "ভাড়াটিয়া সাইন ইন",
+  "Welcome back": "ফিরে আসায় স্বাগতম",
+  "Sign in with your Gorvara tenant account.":
+    "আপনার গরভারা ভাড়াটিয়া অ্যাকাউন্ট দিয়ে সাইন ইন করুন।",
+  "Checking session...": "সেশন যাচাই করা হচ্ছে...",
+  "Login failed": "লগইন ব্যর্থ হয়েছে",
+
+  // Generic API states
+  "Loading...": "লোড হচ্ছে...",
+  Retry: "আবার চেষ্টা করুন",
+  "Could not load data": "ডেটা লোড করা যায়নি",
+  "Something went wrong. Please try again.":
+    "কিছু ভুল হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
+
+  // Dashboard (API)
+  Welcome: "স্বাগতম",
+  "Total paid": "মোট পরিশোধিত",
+  Outstanding: "বাকি",
+  "Open invoices": "খোলা ইনভয়েস",
+
+  // Invoices (API)
+  "Pay now": "এখনই পরিশোধ করুন",
+  "Pay invoice": "ইনভয়েস পরিশোধ",
+  "Payment submitted successfully": "পেমেন্ট জমা দেওয়া হয়েছে",
+  "Issue date": "ইস্যু তারিখ",
+  "Due date": "প্রদানের তারিখ",
+  "Payment is recorded on your account immediately.":
+    "পেমেন্ট সাথে সাথে আপনার অ্যাকাউন্টে রেকর্ড হবে।",
+  Draft: "খসড়া",
+  "Partially paid": "আংশিক পরিশোধিত",
+  Cancelled: "বাতিল",
+
+  // Applications / requests statuses
+  "Under review": "পর্যালোচনাধীন",
+  "In review": "পর্যালোচনায়",
+  "In progress": "চলমান",
+  Completed: "সম্পন্ন",
+  Failed: "ব্যর্থ",
+  Refunded: "ফেরত দেওয়া হয়েছে",
+
+  // Requests (API)
+  Maintenance: "রক্ষণাবেক্ষণ",
+  Repair: "মেরামত",
+  Plumbing: "প্লাম্বিং",
+  Electrical: "বিদ্যুৎ",
+
+  // Documents / notifications (API)
+  Size: "আকার",
+  "MIME type": "MIME টাইপ",
+  "Last updated": "সর্বশেষ হালনাগাদ",
+
+  // My Application / Apply (API)
+  "Record deleted": "রেকর্ড মুছে ফেলা হয়েছে",
+  "Application saved as draft": "আবেদন খসড়া হিসেবে সংরক্ষিত হয়েছে",
+  "Unit selection is not available yet.":
+    "ইউনিট নির্বাচন এখনো উপলব্ধ নয়।",
+  "No properties are available for your account yet.":
+    "আপনার অ্যাকাউন্টে এখনো কোনো সম্পত্তি উপলব্ধ নয়।",
+  "Father's/mother's name, NID, date of birth, gender, marital status, income, alternative phone, emergency contact, lease duration, occupants, vehicles and notes are not supported by the Gorvara API yet and will not be submitted.":
+    "পিতা/মাতার নাম, জাতীয় পরিচয়পত্র, জন্মতারিখ, লিঙ্গ, বৈবাহিক অবস্থা, আয়, বিকল্প ফোন, জরুরি যোগাযোগ, লিজ মেয়াদ, ব্যক্তির সংখ্যা, যানবাহন এবং নোট গরভারা API-তে এখনো সমর্থিত নয় এবং জমা দেওয়া হবে না।",
 };
 
 export const I18nContext = createContext(null);

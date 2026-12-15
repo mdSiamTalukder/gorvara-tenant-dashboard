@@ -936,3 +936,23 @@ table.data tbody tr:hover {
     flex: 1 1 auto;
   }
 }
+
+/* ============ Loading state (API integration) ============ */
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 16px;
+  text-align: center;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+  color: #087e71;
+}

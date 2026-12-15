@@ -1,6 +1,7 @@
 import { useEffect } from "react";
-import { X, Inbox } from "lucide-react";
+import { X, Inbox, Loader2, AlertCircle, RefreshCw } from "lucide-react";
 import { useI18n } from "../i18n-context.js";
+import { statusLabel, statusTone } from "../lib/mapping.js";
 
 export function Card({ className = "", children, ...rest }) {
   return (
@@ -20,6 +21,8 @@ export function StatCard({ label, value, hint }) {
   );
 }
 
+// Display-only statuses kept for legacy/sample labels; backend enums resolve
+// through mapping.js (statusTone).
 const STATUS_TONE = {
   Paid: "green",
   Active: "green",
@@ -34,12 +37,47 @@ const STATUS_TONE = {
   Submitted: "blue",
   Sent: "blue",
   Unpaid: "red",
+  Read: "blue",
 };
 
 export function Badge({ status, children }) {
   const { t } = useI18n();
-  const tone = STATUS_TONE[status] || "gray";
-  return <span className={`badge ${tone}`}>{children ?? t(status)}</span>;
+  const tone = STATUS_TONE[status] ?? statusTone(status);
+  return (
+    <span className={`badge ${tone}`}>{children ?? t(statusLabel(status))}</span>
+  );
+}
+
+export function LoadingState({ label = "Loading..." }) {
+  const { t } = useI18n();
+  return (
+    <div className="loading-state" role="status" aria-live="polite">
+      <Loader2 size={22} className="spin" />
+      <span className="muted">{t(label)}</span>
+    </div>
+  );
+}
+
+export function ErrorState({ error, onRetry, title = "Could not load data" }) {
+  const { t } = useI18n();
+  const message =
+    (error && error.message) || t("Something went wrong. Please try again.");
+  return (
+    <div className="empty" role="alert">
+      <div className="empty-icon" style={{ color: "#b42318" }}>
+        <AlertCircle size={26} />
+      </div>
+      <p style={{ fontWeight: 700, color: "#28384c" }}>{t(title)}</p>
+      <p style={{ marginTop: 6 }}>{message}</p>
+      {onRetry ? (
+        <div style={{ marginTop: 14 }}>
+          <button type="button" className="btn ghost" onClick={onRetry}>
+            <RefreshCw size={15} /> {t("Retry")}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export function EmptyState({ title, hint, action }) {

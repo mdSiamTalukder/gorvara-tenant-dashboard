@@ -10,13 +10,34 @@ import {
 import Header from "./components/Header";
 import Sidebar from "./components/Sidebar";
 import { ToastProvider } from "./lib/toast.jsx";
+import { AuthProvider, useAuth } from "./lib/auth.jsx";
+import { LoadingState } from "./components/ui.jsx";
+import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import ApplyForRent from "./pages/ApplyForRent";
+import MyApplication from "./pages/MyApplication";
 import Invoices from "./pages/Invoices";
 import History from "./pages/History";
 import Documents from "./pages/Documents";
 import Requests from "./pages/Requests";
 import Notifications from "./pages/Notifications";
+
+function RequireAuth({ children }) {
+  const { user, status } = useAuth();
+  const location = useLocation();
+
+  if (status === "checking") {
+    return (
+      <div style={{ padding: 40 }}>
+        <LoadingState label="Checking session..." />
+      </div>
+    );
+  }
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location }} />;
+  }
+  return children;
+}
 
 function TenantLayout() {
   const [navOpen, setNavOpen] = useState(false);
@@ -71,19 +92,22 @@ export default function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
-        <Routes>
-          <Route element={<TenantLayout />}>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/apply-for-rent" element={<ApplyForRent />} />
-            <Route path="/my-application" element={<ApplyForRent />} />
-            <Route path="/invoices" element={<Invoices />} />
-            <Route path="/history" element={<History />} />
-            <Route path="/documents" element={<Documents />} />
-            <Route path="/requests" element={<Requests />} />
-            <Route path="/notifications" element={<Notifications />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
+        <AuthProvider>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route element={<RequireAuth><TenantLayout /></RequireAuth>}>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/apply-for-rent" element={<ApplyForRent />} />
+              <Route path="/my-application" element={<MyApplication />} />
+              <Route path="/invoices" element={<Invoices />} />
+              <Route path="/history" element={<History />} />
+              <Route path="/documents" element={<Documents />} />
+              <Route path="/requests" element={<Requests />} />
+              <Route path="/notifications" element={<Notifications />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </AuthProvider>
       </ToastProvider>
     </BrowserRouter>
   );

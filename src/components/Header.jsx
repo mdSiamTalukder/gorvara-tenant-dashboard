@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { LogOut } from "lucide-react";
 import { useI18n } from "../i18n-context.js";
-import { useToast } from "../lib/toast.jsx";
-import { resetDemoData } from "../lib/storageKeys.js";
+import { useAuth } from "../lib/auth.jsx";
 
 const LANG_OPTIONS = [
   { value: "en", label: "English" },
@@ -10,7 +11,8 @@ const LANG_OPTIONS = [
 
 export default function Header({ navOpen = false, onMenuToggle }) {
   const { t, lang, setLang } = useI18n();
-  const toast = useToast();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [langOpen, setLangOpen] = useState(false);
   const langWrapRef = useRef(null);
 
@@ -36,10 +38,9 @@ export default function Header({ navOpen = false, onMenuToggle }) {
     setLangOpen(false);
   }
 
-  function onReset() {
-    resetDemoData();
-    toast(t("Demo data reset"));
-    window.setTimeout(() => window.location.reload(), 400);
+  async function onLogout() {
+    await logout();
+    navigate("/login", { replace: true });
   }
 
   return (
@@ -65,17 +66,11 @@ export default function Header({ navOpen = false, onMenuToggle }) {
         </strong>
       </div>
       <div className="admin-toolbar">
-        <span className="tag">{t("PREVIEW • LIVE PAYMENTS OFF")}</span>
-        <select
-          className="role-select"
-          defaultValue="tenant"
-          aria-label={t("Role")}
-        >
-          <option value="landlord">{t("Landlord")}</option>
-          <option value="tenant">{t("Tenant")}</option>
-          <option value="staff">{t("Staff")}</option>
-          <option value="admin">{t("Super Admin")}</option>
-        </select>
+        {user ? (
+          <span className="tag" title={user.email}>
+            {user.name || user.email}
+          </span>
+        ) : null}
         <div
           ref={langWrapRef}
           className="lang-wrap"
@@ -137,8 +132,8 @@ export default function Header({ navOpen = false, onMenuToggle }) {
             </div>
           )}
         </div>
-        <button type="button" className="btn alt" onClick={onReset}>
-          {t("Reset Sample Data")}
+        <button type="button" className="btn alt" onClick={onLogout}>
+          <LogOut size={15} /> {t("Logout")}
         </button>
       </div>
     </header>

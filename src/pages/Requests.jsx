@@ -1,101 +1,91 @@
 import { useMemo, useState } from "react";
-import { Search, Plus, Eye, Pencil, Trash2 } from "lucide-react";
+import { Search, Plus, Eye, Loader2 } from "lucide-react";
 import { useI18n } from "../i18n-context.js";
 import { useToast } from "../lib/toast.jsx";
-import { useLocalStorage } from "../lib/useLocalStorage.js";
-import { KEYS } from "../lib/storageKeys.js";
-import { formatDate } from "../lib/format.js";
-import { REQUESTS } from "../data/sampleData.js";
+import { apiRequest } from "../lib/api.js";
+import { useApi } from "../lib/useApi.js";
+import { formatDate, REQUEST_TYPES, REQUEST_TYPE_LABELS, statusLabel } from "../lib/mapping.js";
 import {
   PageHeader,
   Card,
   Badge,
   EmptyState,
+  LoadingState,
+  ErrorState,
   Modal,
   Field,
   DataRow,
 } from "../components/ui.jsx";
 
-const STATUSES = ["All", "Open", "In Progress", "Resolved"];
-const PRIORITIES = ["High", "Medium", "Low"];
+const STATUS_FILTERS = [
+  "All",
+  "SUBMITTED",
+  "IN_REVIEW",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "REJECTED",
+];
+
+const EMPTY = { subject: "", description: "", type: "MAINTENANCE" };
 
 export default function Requests() {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const toast = useToast();
-  const [requests, setRequests] = useLocalStorage(KEYS.requests, REQUESTS);
+  const { data, loading, error, reload } = useApi("/api/tenant/requests");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
   const [selected, setSelected] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const [draft, setDraft] = useState({ title: "", description: "", priority: "Medium" });
-  const [confirmDel, setConfirmDel] = useState(null);
+  const [draft, setDraft] = useState(EMPTY);
+  const [formError, setFormError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const requests = useMemo(() => data?.requests ?? [], [data]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return requests.filter((r) => {
       const matchStatus = status === "All" || r.status === status;
-      const title = lang === "bn" && r.titleBn ? r.titleBn : r.title;
       const matchQuery =
-        !q || title.toLowerCase().includes(q) || r.id.toLowerCase().includes(q);
+        !q ||
+        (r.subject || "").toLowerCase().includes(q) ||
+        (r.description || "").toLowerCase().includes(q);
       return matchStatus && matchQuery;
     });
-  }, [requests, query, status, lang]);
+  }, [requests, query, status]);
 
   function openNew() {
-    setEditing(null);
-    setDraft({ title: "", description: "", priority: "Medium" });
+    setDraft(EMPTY);
+    setFormError(null);
     setFormOpen(true);
   }
 
-  function openEdit(r) {
-    setEditing(r);
-    setDraft({ title: r.title, description: r.description, priority: r.priority });
-    setSelected(null);
-    setFormOpen(true);
-  }
-
-  function onSubmit(e) {
+  async function onSubmit(e) {
     e.preventDefault();
-    if (!draft.title.trim()) {
-      toast(t("This field is required"), "error");
+    setFormError(null);
+    if (!draft.subject.trim() || !draft.description.trim()) {
+      setFormError(t("Please fill all required fields"));
       return;
     }
-    if (editing) {
-      setRequests((list) =>
-        list.map((r) =>
-          r.id === editing.id
-            ? {
-                ...r,
-                title: draft.title.trim(),
-                titleBn: r.titleBn,
-                description: draft.description,
-                priority: draft.priority,
-              }
-            : r
-        )
-      );
-      toast(t("Request updated"));
-    } else {
-      const record = {
-        id: `REQ-${Date.now().toString().slice(-4)}`,
-        title: draft.title.trim(),
-        description: draft.description,
-        priority: draft.priority,
-        status: "Open",
-        submittedOn: new Date().toISOString().slice(0, 10),
-      };
-      setRequests((list) => [record, ...list]);
+    setSubmitting(true);
+    try {
+      await apiRequest("/api/tenant/requests", {
+        method: "POST",
+        body: {
+          subject: draft.subject.trim(),
+          description: draft.description.trim(),
+          type: draft.type,
+        },
+      });
       toast(t("Request submitted"));
+      setFormOpen(false);
+      setDraft(EMPTY);
+      reload();
+    } catch (err) {
+      setFormError(err?.message || t("Something went wrong. Please try again."));
+    } finally {
+      setSubmitting(false);
     }
-    setFormOpen(false);
-    setEditing(null);
-  }
-
-  function onDelete(id) {
-    setRequests((list) => list.filter((r) => r.id !== id));
-    setConfirmDel(null);
-    toast(t("Request deleted"));
   }
 
   return (
@@ -131,9 +121,9 @@ export default function Requests() {
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           >
-            {STATUSES.map((s) => (
+            {STATUS_FILTERS.map((s) => (
               <option key={s} value={s}>
-                {s === "All" ? t("All") : t(s)}
+                {s === "All" ? t("All") : t(statusLabel(s))}
               </option>
             ))}
           </select>
@@ -143,7 +133,10 @@ export default function Requests() {
           </button>
         </div>
 
-        {filtered.length === 0 ? (
+        {loading ? <LoadingState /> : null}
+        {error ? <ErrorState error={error} onRetry={reload} /> : null}
+
+        {!loading && !error && filtered.length === 0 ? (
           <EmptyState
             title="No requests found"
             action={
@@ -152,13 +145,15 @@ export default function Requests() {
               </button>
             }
           />
-        ) : (
+        ) : null}
+
+        {!loading && !error && filtered.length > 0 ? (
           <div className="table-wrap">
             <table className="data">
               <thead>
                 <tr>
                   <th>{t("Request title")}</th>
-                  <th>{t("Priority")}</th>
+                  <th>{t("Type")}</th>
                   <th>{t("Submitted on")}</th>
                   <th>{t("Status")}</th>
                   <th>{t("Actions")}</th>
@@ -168,59 +163,33 @@ export default function Requests() {
                 {filtered.map((r) => (
                   <tr key={r.id}>
                     <td>
-                      <div style={{ fontWeight: 700 }}>
-                        {lang === "bn" && r.titleBn ? r.titleBn : r.title}
-                      </div>
+                      <div style={{ fontWeight: 700 }}>{r.subject}</div>
                       <div className="small muted">{r.id}</div>
                     </td>
                     <td>
-                      <Badge
-                        status={
-                          r.priority === "High"
-                            ? "Overdue"
-                            : r.priority === "Medium"
-                            ? "Pending"
-                            : "Active"
-                        }
-                      >
-                        {t(r.priority)}
+                      <Badge status="Active">
+                        {t(REQUEST_TYPE_LABELS[r.type] || r.type || "—")}
                       </Badge>
                     </td>
-                    <td>{formatDate(r.submittedOn)}</td>
+                    <td>{formatDate(r.createdAt)}</td>
                     <td>
                       <Badge status={r.status} />
                     </td>
                     <td>
-                      <div style={{ display: "flex", gap: 6 }}>
-                        <button
-                          type="button"
-                          className="btn ghost sm"
-                          onClick={() => setSelected(r)}
-                        >
-                          <Eye size={14} /> {t("View")}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn ghost sm"
-                          onClick={() => openEdit(r)}
-                        >
-                          <Pencil size={14} /> {t("Edit")}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn danger sm"
-                          onClick={() => setConfirmDel(r)}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        className="btn ghost sm"
+                        onClick={() => setSelected(r)}
+                      >
+                        <Eye size={14} /> {t("View")}
+                      </button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
+        ) : null}
       </Card>
 
       {/* Detail modal */}
@@ -229,37 +198,30 @@ export default function Requests() {
         onClose={() => setSelected(null)}
         title={t("Request details")}
         footer={
-          <>
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={() => setSelected(null)}
-            >
-              {t("Close")}
-            </button>
-            {selected ? (
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => openEdit(selected)}
-              >
-                <Pencil size={16} /> {t("Edit")}
-              </button>
-            ) : null}
-          </>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => setSelected(null)}
+          >
+            {t("Close")}
+          </button>
         }
       >
         {selected ? (
           <div>
+            <DataRow label={t("Title")} value={selected.subject} />
             <DataRow
-              label={t("Title")}
-              value={lang === "bn" && selected.titleBn ? selected.titleBn : selected.title}
+              label={t("Type")}
+              value={t(REQUEST_TYPE_LABELS[selected.type] || selected.type || "—")}
             />
-            <DataRow label={t("Priority")} value={t(selected.priority)} />
             <DataRow label={t("Status")} value={<Badge status={selected.status} />} />
             <DataRow
               label={t("Submitted on")}
-              value={formatDate(selected.submittedOn)}
+              value={formatDate(selected.createdAt)}
+            />
+            <DataRow
+              label={t("Last updated")}
+              value={formatDate(selected.updatedAt)}
             />
             <p style={{ marginTop: 12, fontSize: 13.5 }}>
               {selected.description || "—"}
@@ -268,53 +230,69 @@ export default function Requests() {
         ) : null}
       </Modal>
 
-      {/* Create / edit modal */}
+      {/* Create modal */}
       <Modal
         open={formOpen}
-        onClose={() => setFormOpen(false)}
-        title={editing ? t("Edit") : t("New request")}
+        onClose={() => !submitting && setFormOpen(false)}
+        title={t("New request")}
         footer={
           <>
             <button
               type="button"
               className="btn ghost"
               onClick={() => setFormOpen(false)}
+              disabled={submitting}
             >
               {t("Cancel")}
             </button>
-            <button type="submit" form="request-form" className="btn primary">
-              {editing ? t("Save") : t("Submit")}
+            <button
+              type="submit"
+              form="request-form"
+              className="btn primary"
+              disabled={submitting}
+            >
+              {submitting ? (
+                <Loader2 size={16} className="spin" />
+              ) : (
+                <Plus size={16} />
+              )}{" "}
+              {t("Submit")}
             </button>
           </>
         }
       >
         <form id="request-form" onSubmit={onSubmit}>
+          {formError ? (
+            <div className="notice" style={{ marginBottom: 12 }} role="alert">
+              {formError}
+            </div>
+          ) : null}
           <div className="form-grid">
             <Field label={t("Request title")} required full htmlFor="reqTitle">
               <input
                 id="reqTitle"
-                value={draft.title}
+                value={draft.subject}
                 onChange={(e) =>
-                  setDraft((d) => ({ ...d, title: e.target.value }))
+                  setDraft((d) => ({ ...d, subject: e.target.value }))
                 }
               />
             </Field>
-            <Field label={t("Priority")} htmlFor="reqPriority">
+            <Field label={t("Type")} htmlFor="reqType">
               <select
-                id="reqPriority"
-                value={draft.priority}
+                id="reqType"
+                value={draft.type}
                 onChange={(e) =>
-                  setDraft((d) => ({ ...d, priority: e.target.value }))
+                  setDraft((d) => ({ ...d, type: e.target.value }))
                 }
               >
-                {PRIORITIES.map((p) => (
-                  <option key={p} value={p}>
-                    {t(p)}
+                {REQUEST_TYPES.map((tp) => (
+                  <option key={tp} value={tp}>
+                    {t(REQUEST_TYPE_LABELS[tp])}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label={t("Description")} full htmlFor="reqDesc">
+            <Field label={t("Description")} required full htmlFor="reqDesc">
               <textarea
                 id="reqDesc"
                 value={draft.description}
@@ -325,33 +303,6 @@ export default function Requests() {
             </Field>
           </div>
         </form>
-      </Modal>
-
-      {/* Delete confirm */}
-      <Modal
-        open={!!confirmDel}
-        onClose={() => setConfirmDel(null)}
-        title={t("Confirm delete")}
-        footer={
-          <>
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={() => setConfirmDel(null)}
-            >
-              {t("Cancel")}
-            </button>
-            <button
-              type="button"
-              className="btn danger"
-              onClick={() => onDelete(confirmDel.id)}
-            >
-              {t("Delete")}
-            </button>
-          </>
-        }
-      >
-        <p>{t("Delete this request?")}</p>
       </Modal>
     </div>
   );

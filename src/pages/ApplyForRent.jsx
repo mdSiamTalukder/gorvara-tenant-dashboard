@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Send, RotateCcw } from "lucide-react";
+import { Send, RotateCcw, Loader2 } from "lucide-react";
 import { useI18n } from "../i18n-context.js";
 import { useToast } from "../lib/toast.jsx";
-import { useLocalStorage } from "../lib/useLocalStorage.js";
-import { KEYS } from "../lib/storageKeys.js";
-import { PROPERTIES } from "../data/sampleData.js";
-import { PageHeader, Card, Field } from "../components/ui.jsx";
+import { apiRequest } from "../lib/api.js";
+import { useApi } from "../lib/useApi.js";
+import { PageHeader, Card, Field, LoadingState, ErrorState } from "../components/ui.jsx";
 
+// Only these fields are accepted by POST /api/tenant/applications; anything
+// else would be rejected by the backend as a forbidden field.
 const EMPTY = {
   fullName: "",
   fatherName: "",
@@ -34,27 +35,24 @@ const EMPTY = {
   confirm: false,
 };
 
-const REQUIRED = [
-  "fullName",
-  "nid",
-  "phone",
-  "email",
-  "propertyId",
-  "unitId",
-  "moveIn",
-  "confirm",
-];
+const REQUIRED = ["fullName", "nid", "phone", "email", "propertyId", "moveIn", "confirm"];
 
 export default function ApplyForRent() {
   const { t } = useI18n();
   const toast = useToast();
   const navigate = useNavigate();
-  const [, setApplications] = useLocalStorage(KEYS.applications, []);
+  const {
+    data: propertiesData,
+    loading: propertiesLoading,
+    error: propertiesError,
+    reload: reloadProperties,
+  } = useApi("/api/tenant/properties");
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const property = PROPERTIES.find((p) => p.id === form.propertyId);
-  const units = property?.units ?? [];
+  const properties = propertiesData?.properties ?? [];
 
   function update(field, value) {
     setForm((f) => {
@@ -82,36 +80,64 @@ export default function ApplyForRent() {
     return Object.keys(next).length === 0;
   }
 
-  function onSubmit(e) {
+  async function onSubmit(e) {
     e.preventDefault();
+    setFormError(null);
     if (!validate()) {
       toast(t("Please fill all required fields"), "error");
       return;
     }
-    const unit = units.find((u) => u.id === form.unitId);
-    setApplications((list) => {
-      const record = {
-        id: `APP-${Date.now().toString().slice(-6)}`,
-        submittedOn: new Date().toISOString().slice(0, 10),
-        status: "Submitted",
-        applicant: form.fullName,
-        phone: form.phone,
-        email: form.email,
-        property: property?.name ?? "",
-        unit: unit?.label ?? "",
-        rent: unit?.rent ?? 0,
-        raw: form,
-      };
-      return [record, ...list];
-    });
-    toast(t("Application submitted successfully"));
-    setForm(EMPTY);
-    navigate("/my-application");
+
+    // Map the form onto the backend's allowed field set only.
+    const body = {
+      applicantName: form.fullName.trim(),
+      mobile: form.phone.trim(),
+      email: form.email.trim() || null,
+      currentAddress: form.presentAddress.trim() || null,
+      permanentAddress: form.permanentAddress.trim() || null,
+      occupation: form.occupation.trim() || null,
+      moveInDate: form.moveIn || null,
+      propertyId: form.propertyId || null,
+      unitId: form.unitId || null,
+    };
+
+    setSubmitting(true);
+    try {
+      const created = await apiRequest("/api/tenant/applications", {
+        method: "POST",
+        body,
+      });
+      const appId = created?.application?.id;
+      if (appId) {
+        // DRAFT -> SUBMITTED so the application is actually in review.
+        try {
+          await apiRequest(
+            `/api/tenant/applications/${encodeURIComponent(appId)}/submit`,
+            { method: "POST" }
+          );
+        } catch {
+          // Saved as draft; My Application offers a Submit action.
+          toast(t("Application saved as draft"), "error");
+        }
+      }
+      toast(t("Application submitted successfully"));
+      setForm(EMPTY);
+      navigate("/my-application");
+    } catch (err) {
+      const details =
+        err?.details && Array.isArray(err.details)
+          ? err.details.join("; ")
+          : null;
+      setFormError(details || err?.message || t("Something went wrong. Please try again."));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function onReset() {
     setForm(EMPTY);
     setErrors({});
+    setFormError(null);
     toast(t("Reset form"));
   }
 
@@ -124,6 +150,12 @@ export default function ApplyForRent() {
         title="Apply for Rent"
         subtitle="Fill in your details to apply for a rental property."
       />
+
+      <div className="notice" style={{ marginBottom: 14 }}>
+        {t(
+          "Father's/mother's name, NID, date of birth, gender, marital status, income, alternative phone, emergency contact, lease duration, occupants, vehicles and notes are not supported by the Gorvara API yet and will not be submitted."
+        )}
+      </div>
 
       <form onSubmit={onSubmit} noValidate>
         <Card style={{ marginBottom: 14 }}>
@@ -262,83 +294,97 @@ export default function ApplyForRent() {
 
         <Card style={{ marginBottom: 14 }}>
           <h2>{t("Property and unit")}</h2>
-          <div className="form-grid">
-            <Field label={t("Property")} required error={err("propertyId")} htmlFor="property">
-              <select
-                id="property"
-                className={inv("propertyId")}
-                value={form.propertyId}
-                onChange={(e) => update("propertyId", e.target.value)}
-              >
-                <option value="">{t("Select a property")}</option>
-                {PROPERTIES.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} — {p.location}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={t("Unit")} required error={err("unitId")} htmlFor="unit">
-              <select
-                id="unit"
-                className={inv("unitId")}
-                value={form.unitId}
-                onChange={(e) => update("unitId", e.target.value)}
-                disabled={!property}
-              >
-                <option value="">{t("Select a unit")}</option>
-                {units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.label} — ৳{u.rent.toLocaleString("en-US")}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={t("Preferred move-in date")} required error={err("moveIn")} htmlFor="moveIn">
-              <input
-                id="moveIn"
-                type="date"
-                className={inv("moveIn")}
-                value={form.moveIn}
-                onChange={(e) => update("moveIn", e.target.value)}
-              />
-            </Field>
-            <Field label={t("Lease duration (months)")} htmlFor="lease">
-              <input
-                id="lease"
-                type="number"
-                min="1"
-                value={form.lease}
-                onChange={(e) => update("lease", e.target.value)}
-              />
-            </Field>
-            <Field label={t("Number of occupants")} htmlFor="occupants">
-              <input
-                id="occupants"
-                type="number"
-                min="1"
-                value={form.occupants}
-                onChange={(e) => update("occupants", e.target.value)}
-              />
-            </Field>
-            <Field label={t("Vehicles")} htmlFor="vehicles">
-              <input
-                id="vehicles"
-                value={form.vehicles}
-                onChange={(e) => update("vehicles", e.target.value)}
-              />
-            </Field>
-            <Field label={t("Additional notes")} full htmlFor="notes">
-              <textarea
-                id="notes"
-                value={form.notes}
-                onChange={(e) => update("notes", e.target.value)}
-              />
-            </Field>
-          </div>
+          {propertiesLoading ? <LoadingState label="Loading properties..." /> : null}
+          {propertiesError ? (
+            <ErrorState error={propertiesError} onRetry={reloadProperties} />
+          ) : null}
+          {!propertiesLoading && !propertiesError ? (
+            <div className="form-grid">
+              <Field label={t("Property")} required error={err("propertyId")} htmlFor="property">
+                <select
+                  id="property"
+                  className={inv("propertyId")}
+                  value={form.propertyId}
+                  onChange={(e) => update("propertyId", e.target.value)}
+                >
+                  <option value="">{t("Select a property")}</option>
+                  {properties.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {p.city ? ` — ${p.city}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t("Unit")} htmlFor="unit">
+                <select
+                  id="unit"
+                  value={form.unitId}
+                  onChange={(e) => update("unitId", e.target.value)}
+                  disabled
+                >
+                  <option value="">{t("Select a unit")}</option>
+                </select>
+                <span className="small muted">
+                  {t("Unit selection is not available yet.")}
+                </span>
+              </Field>
+              <Field label={t("Preferred move-in date")} required error={err("moveIn")} htmlFor="moveIn">
+                <input
+                  id="moveIn"
+                  type="date"
+                  className={inv("moveIn")}
+                  value={form.moveIn}
+                  onChange={(e) => update("moveIn", e.target.value)}
+                />
+              </Field>
+              <Field label={t("Lease duration (months)")} htmlFor="lease">
+                <input
+                  id="lease"
+                  type="number"
+                  min="1"
+                  value={form.lease}
+                  onChange={(e) => update("lease", e.target.value)}
+                />
+              </Field>
+              <Field label={t("Number of occupants")} htmlFor="occupants">
+                <input
+                  id="occupants"
+                  type="number"
+                  min="1"
+                  value={form.occupants}
+                  onChange={(e) => update("occupants", e.target.value)}
+                />
+              </Field>
+              <Field label={t("Vehicles")} htmlFor="vehicles">
+                <input
+                  id="vehicles"
+                  value={form.vehicles}
+                  onChange={(e) => update("vehicles", e.target.value)}
+                />
+              </Field>
+              <Field label={t("Additional notes")} full htmlFor="notes">
+                <textarea
+                  id="notes"
+                  value={form.notes}
+                  onChange={(e) => update("notes", e.target.value)}
+                />
+              </Field>
+            </div>
+          ) : null}
+          {properties.length === 0 && !propertiesLoading && !propertiesError ? (
+            <p className="small muted" style={{ marginTop: 8 }}>
+              {t("No properties are available for your account yet.")}
+            </p>
+          ) : null}
         </Card>
 
         <Card>
+          {formError ? (
+            <div className="notice" style={{ marginBottom: 12 }} role="alert">
+              {formError}
+            </div>
+          ) : null}
           <label
             style={{
               display: "flex",
@@ -371,10 +417,15 @@ export default function ApplyForRent() {
             </span>
           </label>
           <div className="form-actions">
-            <button type="submit" className="btn primary">
-              <Send size={16} /> {t("Submit application")}
+            <button type="submit" className="btn primary" disabled={submitting}>
+              {submitting ? (
+                <Loader2 size={16} className="spin" />
+              ) : (
+                <Send size={16} />
+              )}{" "}
+              {t("Submit application")}
             </button>
-            <button type="button" className="btn ghost" onClick={onReset}>
+            <button type="button" className="btn ghost" onClick={onReset} disabled={submitting}>
               <RotateCcw size={16} /> {t("Reset form")}
             </button>
           </div>
