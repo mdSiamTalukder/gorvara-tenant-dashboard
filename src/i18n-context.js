@@ -258,6 +258,22 @@ const bn = {
   "Checking session...": "সেশন যাচাই করা হচ্ছে...",
   "Login failed": "লগইন ব্যর্থ হয়েছে",
 
+  // Auth / register
+  "Create account": "অ্যাকাউন্ট তৈরি করুন",
+  "Don't have an account?": "অ্যাকাউন্ট নেই?",
+  "Already have an account?": "পূর্বে অ্যাকাউন্ট আছে?",
+  "Confirm password": "পাসওয়ার্ড নিশ্চিত করুন",
+  "Password and confirm password do not match": "পাসওয়ার্ড ও নিশ্চিতকরণ পাসওয়ার্ড মেলেনি",
+  "Registration successful. Please sign in.": "রেজিস্ট্রেশন সফল। অনুগ্রহ করে সাইন ইন করুন।",
+  "Registration failed": "রেজিস্ট্রেশন ব্যর্থ হয়েছে",
+  "Show password": "পাসওয়ার্ড দেখুন",
+  "Hide password": "পাসওয়ার্ড লুকান",
+  "Password must be at least 8 characters": "পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে",
+  "Password must contain an uppercase letter": "পাসওয়ার্ডে বড় হাতের এক অক্ষর থাকতে হবে",
+  "Password must contain a lowercase letter": "পাসওয়ার্ডে ছোট হাতের এক অক্ষর থাকতে হবে",
+  "Password must contain a number": "পাসওয়ার্ডে একটি সংখ্যা থাকতে হবে",
+  "Password must contain a special character": "পাসওয়ার্ডে একটি বিশেষ অক্ষর থাকতে হবে",
+
   // Generic API states
   "Loading...": "লোড হচ্ছে...",
   Retry: "আবার চেষ্টা করুন",
@@ -307,6 +323,9 @@ const bn = {
   "Application saved as draft": "আবেদন খসড়া হিসেবে সংরক্ষিত হয়েছে",
   "Unit selection is not available yet.":
     "ইউনিট নির্বাচন এখনো উপলব্ধ নয়।",
+  "Loading units...": "ইউনিট লোড করা হচ্ছে...",
+  "Could not load units. Please select a property again.":
+    "ইউনিট লোড করা যায়নি। অনুগ্রহ করে আবার সম্পত্তি নির্বাচন করুন।",
   "No properties are available for your account yet.":
     "আপনার অ্যাকাউন্টে এখনো কোনো সম্পত্তি উপলব্ধ নয়।",
   "Father's/mother's name, NID, date of birth, gender, marital status, income, alternative phone, emergency contact, lease duration, occupants, vehicles and notes are not supported by the Gorvara API yet and will not be submitted.":

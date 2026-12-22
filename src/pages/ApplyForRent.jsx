@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Send, RotateCcw, Loader2 } from "lucide-react";
 import { useI18n } from "../i18n-context.js";
@@ -35,7 +35,7 @@ const EMPTY = {
   confirm: false,
 };
 
-const REQUIRED = ["fullName", "nid", "phone", "email", "propertyId", "moveIn", "confirm"];
+const REQUIRED = ["fullName", "nid", "phone", "email", "propertyId", "unitId", "moveIn", "confirm"];
 
 export default function ApplyForRent() {
   const { t } = useI18n();
@@ -46,11 +46,39 @@ export default function ApplyForRent() {
     loading: propertiesLoading,
     error: propertiesError,
     reload: reloadProperties,
-  } = useApi("/api/tenant/properties");
+  } = useApi("/api/tenant/available-properties");
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [units, setUnits] = useState([]);
+  const [unitsLoading, setUnitsLoading] = useState(false);
+  const [unitsError, setUnitsError] = useState(null);
+
+  useEffect(() => {
+    if (!form.propertyId) return;
+    let cancelled = false;
+    (async () => {
+      setUnitsLoading(true);
+      setUnitsError(null);
+      try {
+        const data = await apiRequest(`/api/tenant/properties/${encodeURIComponent(form.propertyId)}/units`);
+        if (!cancelled) {
+          setUnits(data?.units ?? data ?? []);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setUnitsError(err);
+          setUnits([]);
+        }
+      } finally {
+        if (!cancelled) setUnitsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [form.propertyId]);
 
   const properties = propertiesData?.properties ?? [];
 
@@ -61,6 +89,10 @@ export default function ApplyForRent() {
       return next;
     });
     setErrors((e) => ({ ...e, [field]: undefined }));
+    if (field === "propertyId" && !value) {
+      setUnits([]);
+      setUnitsError(null);
+    }
   }
 
   function validate() {
@@ -316,18 +348,27 @@ export default function ApplyForRent() {
                   ))}
                 </select>
               </Field>
-              <Field label={t("Unit")} htmlFor="unit">
+              <Field label={t("Unit")} required error={err("unitId")} htmlFor="unit">
                 <select
                   id="unit"
+                  className={inv("unitId")}
                   value={form.unitId}
                   onChange={(e) => update("unitId", e.target.value)}
-                  disabled
+                  disabled={!form.propertyId || unitsLoading}
                 >
                   <option value="">{t("Select a unit")}</option>
+                  {units.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name || u.unit_number || u.label || u.id}
+                    </option>
+                  ))}
                 </select>
-                <span className="small muted">
-                  {t("Unit selection is not available yet.")}
-                </span>
+                {unitsError ? (
+                  <span className="err">{t("Could not load units. Please select a property again.")}</span>
+                ) : null}
+                {unitsLoading && !unitsError ? (
+                  <span className="muted small">{t("Loading units...")}</span>
+                ) : null}
               </Field>
               <Field label={t("Preferred move-in date")} required error={err("moveIn")} htmlFor="moveIn">
                 <input
